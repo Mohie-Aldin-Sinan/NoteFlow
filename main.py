@@ -1,6 +1,10 @@
 from fastapi import FastAPI, HTTPException, status
 from pydantic import BaseModel, Field
 from typing import Optional, Annotated
+from database import Base, engine
+import models
+
+Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 

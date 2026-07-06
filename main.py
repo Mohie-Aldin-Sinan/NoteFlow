@@ -1,41 +1,12 @@
-from fastapi import FastAPI, HTTPException, status
-from pydantic import BaseModel, Field
-from typing import Optional, Annotated
-from database import Base, engine
-import models
+from fastapi import FastAPI, HTTPException, status, Depends
+from sqlalchemy.orm import Session
+from database import Base, engine , get_db
+from models import Note  
+from schemas import NoteCreate,NoteResponse,NoteUpdate
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
-
-
-class Note(BaseModel):
-    Title: Annotated[
-        str,
-        Field(
-            min_length=3,
-            max_length=10,
-            default="Test",
-            title="name",
-            description="enter name",
-        ),
-    ]
-    Content: Optional[
-        Annotated[
-            str,
-            Field(min_length=5, max_length=20)
-        ]
-    ]
-
-
-class NoteOut(BaseModel):
-    ID: int
-    Title: str
-
-
-count = 0
-items = []
-
 
 @app.get("/")
 def health():
@@ -44,23 +15,18 @@ def health():
 
 @app.post(
     "/create",
-    response_model=list[NoteOut],
+    response_model=NoteResponse,
     status_code=status.HTTP_201_CREATED
 )
-def create(note: Note):
-    global count
+def create(note : NoteCreate, db : Session = Depends(get_db)):
 
-    count += 1
+    db_note = Note(**note.model_dump())
 
-    knowledge = {
-        "ID": count,
-        "Title": note.Title,
-        "Content": note.Content
-    }
+    db.add(db_note)
+    db.commit()
+    db.refresh(db_note)
 
-    items.append(knowledge)
-
-    return items
+    return db_note
 
 
 @app.get("/Retrieve/{item_id}", response_model=NoteOut)

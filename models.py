@@ -1,13 +1,14 @@
 from sqlalchemy import String,ForeignKey
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from database import Base
 
 class User(Base):
     __tablename__ = "users"
 
-    id : Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str]
+    notes: Mapped[list["Note"]] = relationship(back_populates="user")
 
 class Note(Base):
     __tablename__ = "notes"
@@ -16,3 +17,4 @@ class Note(Base):
     title: Mapped[str] = mapped_column()
     content: Mapped[str | None] = mapped_column()
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    user: Mapped["User"] = relationship(back_populates="notes")

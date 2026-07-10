@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Note
 from app.schemas import NoteCreate, NoteUpdate
+from app.logger import logger
 
 
 def create_note(db: Session, note: NoteCreate):
@@ -12,6 +13,7 @@ def create_note(db: Session, note: NoteCreate):
     db.add(db_note)
     db.commit()
     db.refresh(db_note)
+    logger.info(f"Created note with id={db_note.id}")
 
     return db_note
 
@@ -19,8 +21,10 @@ def create_note(db: Session, note: NoteCreate):
 def get_notes(db: Session):
     statement = select(Note)
     result = db.execute(statement)
+    db_notes = result.scalars().all()
+    logger.info(f"Retrieved {len(db_notes)} all notes")
 
-    return result.scalars().all()
+    return db_notes 
 
 
 def get_note(db: Session, item_id: int):
@@ -28,11 +32,15 @@ def get_note(db: Session, item_id: int):
     result = db.execute(statement)
     db_note = result.scalars().first()
 
+
     if db_note is None:
+        logger.warning(f"Note {item_id} not found")
         raise HTTPException(
             status_code=404,
             detail="Note not found"
         )
+    
+    logger.info(f"Retrieved note {item_id}")
 
     return db_note
 
@@ -43,6 +51,7 @@ def update_note(db: Session, item_id: int, note: NoteUpdate):
     db_note = result.scalars().first()
 
     if db_note is None:
+        logger.warning(f"Note {item_id} not found")
         raise HTTPException(
             status_code=404,
             detail="Note not found"
@@ -55,6 +64,7 @@ def update_note(db: Session, item_id: int, note: NoteUpdate):
 
     db.commit()
     db.refresh(db_note)
+    logger.info(f"Updated note {item_id}")
 
     return db_note
 
@@ -65,6 +75,7 @@ def delete_note(db: Session, item_id: int):
     db_note = result.scalars().first()
 
     if db_note is None:
+        logger.warning(f"Note {item_id} not found")
         raise HTTPException(
             status_code=404,
             detail="Note not found"
@@ -72,3 +83,4 @@ def delete_note(db: Session, item_id: int):
 
     db.delete(db_note)
     db.commit()
+    logger.info(f"Deleted note with id={item_id}")

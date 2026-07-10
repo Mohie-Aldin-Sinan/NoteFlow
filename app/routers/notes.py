@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.database import get_db
@@ -19,9 +19,10 @@ router = APIRouter(
 )
 def create_note(
     note: NoteCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db)
 ):
-    return note_service.create_note(db, note)
+    return note_service.create_note(db, note, background_tasks)
 
 
 @router.get(

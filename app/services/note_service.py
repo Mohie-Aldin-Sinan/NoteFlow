@@ -1,18 +1,24 @@
-from fastapi import HTTPException
+from fastapi import HTTPException, BackgroundTasks
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+
 
 from app.models import Note
 from app.schemas import NoteCreate, NoteUpdate
 from app.logger import logger
+from app.services.background_tasks import note_created_log
 
 
-def create_note(db: Session, note: NoteCreate):
+def create_note(db: Session, note: NoteCreate, background_tasks: BackgroundTasks):
     db_note = Note(**note.model_dump())
 
     db.add(db_note)
     db.commit()
     db.refresh(db_note)
+    background_tasks.add_task(
+        note_created_log,
+        db_note.id
+    )
     logger.info(f"Created note with id={db_note.id}")
 
     return db_note
@@ -22,7 +28,7 @@ def get_notes(db: Session):
     statement = select(Note)
     result = db.execute(statement)
     db_notes = result.scalars().all()
-    logger.info(f"Retrieved {len(db_notes)} all notes")
+    logger.info("Retrieved all notes")
 
     return db_notes 
 

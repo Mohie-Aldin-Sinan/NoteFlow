@@ -2,11 +2,11 @@ from pydantic import BaseModel, EmailStr, Field
 from typing import Annotated
 
 class UserCreate(BaseModel):
-    username = Annotated[str, Field(min_length=3, max_length=50)]
+    username: Annotated[str, Field(min_length=3, max_length=50)]
 
     email: EmailStr
 
-    password = Annotated[str, Field(min_length=8, max_length=128)]
+    password: Annotated[str, Field(min_length=8, max_length=128)]
 
 class UserResponse(BaseModel):
     id: int

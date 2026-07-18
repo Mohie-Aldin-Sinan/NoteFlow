@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 from app.database import Base, engine
 from app.routers.notes import router as notes_router
 from app.routers.upload import router as upload_router
+from app.routers.auth import router as auth_router
 from fastapi.middleware.cors import CORSMiddleware
 
 
@@ -34,6 +35,7 @@ app.add_middleware(
 
 app.include_router(notes_router)
 app.include_router(upload_router)
+app.include_router(auth_router)
 
 @app.get("/health")
 def health():

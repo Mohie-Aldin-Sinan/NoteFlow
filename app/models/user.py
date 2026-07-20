@@ -26,3 +26,5 @@ class User(Base):
     )
 
     notes = relationship("Note", back_populates="owner")
+
+    refresh_token: Mapped[str | None] = mapped_column(nullable=True)

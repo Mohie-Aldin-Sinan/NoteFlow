@@ -3,14 +3,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 
-from app.models import Note
+from app.models import Note, User
 from app.schemas import NoteCreate, NoteUpdate
 from app.logger import logger
 from app.services.background_tasks import note_created_log
 
 
-def create_note(db: Session, note: NoteCreate, background_tasks: BackgroundTasks):
-    db_note = Note(**note.model_dump())
+def create_note(db: Session, note: NoteCreate, background_tasks: BackgroundTasks, current_user: User):
+    db_note = Note(**note.model_dump(), owner_id=current_user.id)
 
     db.add(db_note)
     db.commit()
@@ -24,8 +24,8 @@ def create_note(db: Session, note: NoteCreate, background_tasks: BackgroundTasks
     return db_note
 
 
-def get_notes(db: Session):
-    statement = select(Note)
+def get_notes(db: Session, current_user: User):
+    statement = select(Note).where(Note.owner_id == current_user.id)
     result = db.execute(statement)
     db_notes = result.scalars().all()
     logger.info("Retrieved all notes")
@@ -33,8 +33,8 @@ def get_notes(db: Session):
     return db_notes 
 
 
-def get_note(db: Session, item_id: int):
-    statement = select(Note).where(Note.id == item_id)
+def get_note(db: Session, item_id: int, current_user: User):
+    statement = select(Note).where(Note.id == item_id, Note.owner_id == current_user.id)
     result = db.execute(statement)
     db_note = result.scalars().first()
 
@@ -51,8 +51,8 @@ def get_note(db: Session, item_id: int):
     return db_note
 
 
-def update_note(db: Session, item_id: int, note: NoteUpdate):
-    statement = select(Note).where(Note.id == item_id)
+def update_note(db: Session, item_id: int, note: NoteUpdate, current_user: User):
+    statement = select(Note).where(Note.id == item_id, Note.owner_id == current_user.id)
     result = db.execute(statement)
     db_note = result.scalars().first()
 
@@ -75,8 +75,8 @@ def update_note(db: Session, item_id: int, note: NoteUpdate):
     return db_note
 
 
-def delete_note(db: Session, item_id: int):
-    statement = select(Note).where(Note.id == item_id)
+def delete_note(db: Session, item_id: int, current_user: User):
+    statement = select(Note).where(Note.id == item_id, Note.owner_id == current_user.id)
     result = db.execute(statement)
     db_note = result.scalars().first()
 

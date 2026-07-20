@@ -3,13 +3,13 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.security import oauth2_scheme, decode_access_token
+from app.security import oauth2_scheme, decode_token
 
 def get_current_user(
     token: str = Depends(oauth2_scheme),
     db: Session = Depends(get_db),
 ):
-    payload = decode_access_token(token)
+    payload = decode_token(token)
 
     if payload is None:
         raise HTTPException(

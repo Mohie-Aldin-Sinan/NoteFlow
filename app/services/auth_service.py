@@ -4,7 +4,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app.models import User
 from app.schemas import UserCreate
-from app.security import hash_password, verify_password, create_access_token
+from app.security import hash_password, verify_password, create_access_token, create_refresh_token, decode_token
 
 
 def register_user(db: Session, user_data: UserCreate):
@@ -74,7 +74,77 @@ def login_user(
         {"sub": str(user.id)}
     )
 
+    refresh_token = create_refresh_token({"sub": str(user.id)})
+
+    user.refresh_token = hash_password(refresh_token)
+    db.commit()
+
     return {
         "access_token": access_token,
+        "refresh_token": refresh_token,
+        "token_type": "bearer"
+    }
+
+def refresh_token(
+    db: Session,
+    refresh_token: str,
+):
+    payload = decode_token(refresh_token)
+
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
+
+    if payload.get("type") != "refresh":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token type",
+        )
+
+    user = (
+        db.query(User)
+        .filter(User.id == int(payload["sub"]))
+        .first()
+    )
+
+    if (
+        user is None
+        or user.refresh_token is None
+        or not verify_password(
+            refresh_token,
+            user.refresh_token,
+        )
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid refresh token",
+        )
+
+    new_access_token = create_access_token(
+        {"sub": str(user.id)}
+    )
+
+    new_refresh_token = create_refresh_token(
+        {"sub": str(user.id)}
+    )
+
+    user.refresh_token = hash_password(
+        new_refresh_token
+    )
+
+    db.commit()
+
+    return {
+        "access_token": new_access_token,
+        "refresh_token": new_refresh_token,
         "token_type": "bearer",
     }
+
+def logout(
+    db: Session,
+    current_user: User,
+):
+    current_user.refresh_token = None
+    db.commit()

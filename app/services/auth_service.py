@@ -17,7 +17,7 @@ def register_user(db: Session, user_data: UserCreate):
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Username already exists",
+            detail="Username already exists"
         )
 
     existing_email = (

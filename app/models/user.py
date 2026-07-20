@@ -1,12 +1,12 @@
 from sqlalchemy import String
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
 class User(Base):
     __tablename__ = "users"
 
-    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    id: Mapped[int] = mapped_column(primary_key=True)
 
     username: Mapped[str] = mapped_column(
         String(50),
@@ -24,3 +24,5 @@ class User(Base):
         String(255),
         nullable=False
     )
+
+    notes = relationship("Note", back_populates="owner")

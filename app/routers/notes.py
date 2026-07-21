@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, status, BackgroundTasks
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.schemas import NoteCreate, NoteResponse, NoteUpdate
+from app.schemas import NoteCreate, NoteResponse, NoteUpdate, PaginatedNotesResponse
 from app.services import note_service
 from app.dependencies import get_current_user
 from app.models.user import User
@@ -30,12 +30,14 @@ def create_note(
 
 @router.get(
     "",
-    response_model=list[NoteResponse]
+    response_model=list[PaginatedNotesResponse]
 )
 def get_notes(
+    skip: int = 0,
+    limit: int = 10,
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
 ):
-    return note_service.get_notes(db, current_user)
+    return note_service.get_notes(db, current_user, skip, limit)
 
 
 @router.get(

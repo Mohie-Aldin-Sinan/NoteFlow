@@ -24,14 +24,41 @@ def create_note(db: Session, note: NoteCreate, background_tasks: BackgroundTasks
     return db_note
 
 
-def get_notes(db: Session, current_user: User):
-    statement = select(Note).where(Note.owner_id == current_user.id)
-    result = db.execute(statement)
-    db_notes = result.scalars().all()
+def get_notes(
+    db: Session,
+    current_user: User,
+    skip: int,
+    limit: int,
+
+):
+
+    total = db.scalar(
+        select(func.count())
+        .select_from(Note)
+        .where(Note.owner_id == current_user.id)
+    )
+
+    notes = (
+        db.execute(
+            select(Note)
+            .where(Note.owner_id == current_user.id)
+            .order_by(Note.id.desc())
+            .offset(skip)
+            .limit(limit)
+        )
+        .scalars()
+        .all()
+
+    )
+
     logger.info("Retrieved all notes")
 
-    return db_notes 
-
+    return {
+        "items": notes,
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+    }
 
 def get_note(db: Session, item_id: int, current_user: User):
     statement = select(Note).where(Note.id == item_id, Note.owner_id == current_user.id)

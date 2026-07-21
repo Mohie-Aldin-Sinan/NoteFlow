@@ -214,3 +214,28 @@ def test_user_cannot_access_another_users_note(client, db, test_user):
     )
 
     assert response.status_code == 404
+
+def test_note_pagination(client, auth_headers):
+    for i in range(15):
+        client.post(
+            "/notes",
+            json={
+                "title": f"Note {i}",
+                "content": "Test"
+            },
+            headers=auth_headers,
+        )
+
+    response = client.get(
+        "/notes?skip=0&limit=10",
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert len(data["items"]) == 10
+    assert data["total"] == 15
+    assert data["skip"] == 0
+    assert data["limit"] == 10

@@ -15,3 +15,9 @@ class NoteResponse(BaseModel):
 class NoteUpdate(BaseModel):
     title : str | None = None
     content : str | None = None
+
+class PaginatedNotesResponse(BaseModel):
+    items: list[NoteResponse]
+    total: int
+    skip: int
+    limit: int

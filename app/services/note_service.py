@@ -1,7 +1,7 @@
 from fastapi import HTTPException, BackgroundTasks
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
+from sqlalchemy import func, or_
 
 from app.models import Note, User
 from app.schemas import NoteCreate, NoteUpdate
@@ -27,31 +27,40 @@ def create_note(db: Session, note: NoteCreate, background_tasks: BackgroundTasks
 def get_notes(
     db: Session,
     current_user: User,
+    search: str | None,
     skip: int,
     limit: int,
-
 ):
-
-    total = db.scalar(
-        select(func.count())
-        .select_from(Note)
+    query = (
+        select(Note)
         .where(Note.owner_id == current_user.id)
     )
 
+    if search:
+        query = query.where(
+            or_(
+                Note.title.ilike(f"%{search}%"),
+                Note.content.ilike(f"%{search}%"),
+            )
+        )
+
+    total = db.scalar(
+        select(func.count())
+        .select_from(query.subquery())
+    ) or 0
+
     notes = (
         db.execute(
-            select(Note)
-            .where(Note.owner_id == current_user.id)
+            query
             .order_by(Note.id.desc())
             .offset(skip)
             .limit(limit)
         )
         .scalars()
         .all()
-
     )
 
-    logger.info("Retrieved all notes")
+    logger.info("Retrieved filtered notes")
 
     return {
         "items": notes,

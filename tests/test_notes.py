@@ -49,9 +49,17 @@ def test_get_notes(client, auth_headers):
 
     data = response.json()
 
-    assert isinstance(data, list)
-    assert len(data) >= 1
+    assert "items" in data
+    assert "total" in data
+    assert "skip" in data
+    assert "limit" in data
 
+    assert isinstance(data["items"], list)
+    assert len(data["items"]) >= 1
+
+    assert data["total"] >= 1
+    assert data["skip"] == 0
+    assert data["limit"] == 10
 
 def test_get_single_note(client, auth_headers):
     note = create_note(client, auth_headers)
@@ -221,7 +229,7 @@ def test_note_pagination(client, auth_headers):
             "/notes",
             json={
                 "title": f"Note {i}",
-                "content": "Test"
+                "content": "Testing"
             },
             headers=auth_headers,
         )
@@ -239,3 +247,67 @@ def test_note_pagination(client, auth_headers):
     assert data["total"] == 15
     assert data["skip"] == 0
     assert data["limit"] == 10
+
+    response = client.get(
+        "/notes?skip=10&limit=10",
+        headers=auth_headers,
+    )
+
+    data = response.json()
+
+    assert len(data["items"]) == 5
+
+def test_search_notes(client, auth_headers):
+    client.post(
+        "/notes",
+        json={
+            "title": "FastAPI Guide",
+            "content": "Backend Development"
+        },
+        headers=auth_headers,
+    )
+
+    client.post(
+        "/notes",
+        json={
+            "title": "Machine Learning",
+            "content": "Neural Networks"
+        },
+        headers=auth_headers,
+    )
+
+    response = client.get(
+        "/notes?search=FastAPI",
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 1
+    assert len(data["items"]) == 1
+    assert data["items"][0]["title"] == "FastAPI Guide"
+
+def test_search_by_content(client, auth_headers):
+    client.post(
+        "/notes",
+        json={
+            "title": "Python",
+            "content": "Learning SQLAlchemy"
+        },
+        headers=auth_headers,
+    )
+
+    response = client.get(
+        "/notes?search=SQLAlchemy",
+        headers=auth_headers,
+    )
+
+    assert response.status_code == 200
+
+    data = response.json()
+
+    assert data["total"] == 1
+    assert len(data["items"]) == 1
+    assert data["items"][0]["title"] == "Python"

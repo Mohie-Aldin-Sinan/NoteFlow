@@ -1,66 +1,189 @@
 # NoteFlow
 
-A notes API built with FastAPI and SQLAlchemy. It supports JWT authentication with refresh tokens, per-user notes with filtering and pagination, and file uploads.
+**A notes application with a FastAPI backend, a React front end and per-user privacy built in.**
+
+NoteFlow lets people write, search and organise private notes. The backend is a REST API with JWT authentication, refresh tokens, PostgreSQL storage and migrations. The front end is a React and TypeScript app with an editorial design, light and dark themes, and a demo mode that runs entirely in the browser.
+
+---
+
+## Table of contents
+
+- [Features](#features)
+- [Architecture](#architecture)
+- [Authentication flow](#authentication-flow)
+- [Front end](#front-end)
+- [Getting started](#getting-started)
+- [API reference](#api-reference)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+- [Limitations](#limitations)
+
+---
 
 ## Features
 
-- **Authentication:** register, login, refresh tokens, logout and a current-user endpoint (`/auth`).
-- **Notes:** create, read, update and delete notes, with filtering, search and pagination. Each user sees only their own notes (`/notes`).
-- **Uploads:** upload a file and receive a stored path (`/upload`). Uploaded files are served from `/uploads`.
-- **Migrations:** schema managed with Alembic.
-- **Containerised:** Docker and Docker Compose with PostgreSQL 17.
+- **Accounts:** register, sign in, refresh tokens, sign out and fetch the current user
+- **Notes:** create, read, update and delete notes, with search across titles and content, and pagination
+- **Privacy:** every note is scoped to its owner, and other users receive a `404`, not someone else's data
+- **Uploads:** authenticated file uploads
+- **Front end:** sign-in, a searchable notes list, an editor with a Ctrl/Cmd+S save shortcut, and light, dark and automatic themes
+- **Demo mode:** the front end can run without a backend, storing data in the browser only
 
-## Quick start (Docker)
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Client
+        FE[React front end<br/>TypeScript · Vite]
+        DM[(Demo store<br/>browser storage)]
+    end
+
+    subgraph Server [FastAPI backend]
+        AUTH[/auth/]
+        NOTES[/notes/]
+        UP[/upload/]
+        SEC[JWT and<br/>password hashing]
+        SVC[Services]
+    end
+
+    DB[(PostgreSQL 17)]
+    FS[(Uploads folder)]
+
+    FE -->|REST · JSON| Server
+    FE -.->|when no API URL is set| DM
+    AUTH --> SEC
+    NOTES --> SEC
+    UP --> SEC
+    AUTH --> SVC
+    NOTES --> SVC
+    SVC --> DB
+    UP --> FS
+```
+
+The API is organised as routers for authentication, notes and uploads, with business logic in the services layer and data access through SQLAlchemy. Schema changes are managed with Alembic.
+
+## Authentication flow
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant FE as Front end
+    participant API as Backend
+    participant DB as PostgreSQL
+
+    U->>FE: Sign in
+    FE->>API: POST /auth/login (email, password)
+    API->>DB: Find user and verify password hash
+    DB-->>API: User
+    API-->>FE: Access token and refresh token
+    FE->>API: GET /notes (Bearer token)
+    API->>DB: Notes where owner = current user
+    DB-->>API: Matching notes only
+    API-->>FE: Notes
+```
+
+Passwords are hashed before storage. Access tokens are short-lived, and refresh tokens are stored hashed so a leaked database doesn't expose usable tokens.
+
+## Front end
+
+The front end is in `frontend/` and is built with React 19, TypeScript and Vite.
+
+- **Two data sources.** If `VITE_API_URL` is set at build time, the app calls the API. If not, it runs in demo mode against a store in `localStorage`, with passwords kept only as salted PBKDF2 hashes. Demo mode lets the app be hosted as static files.
+- **Shared rules.** Validation in the front end mirrors the API's rules, so users see the same messages the server would return.
+- **Tests.** Unit tests cover the demo store (accounts, isolation between users, search, pagination and validation) and the validation rules.
+
+## Getting started
+
+### With Docker
 
 ```bash
-cp .env.example .env        # then set SECRET_KEY to a long random string
+cp .env.example .env              # set SECRET_KEY to a long random string
 docker compose up --build
 ```
 
-The API runs on http://localhost:8000. Interactive docs are at http://localhost:8000/docs.
+The API runs on http://localhost:8000, with interactive documentation at `/docs`.
 
-## Local development
+### Local development
 
 ```bash
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # set DATABASE_URL to a reachable database
+cp .env.example .env              # set DATABASE_URL to a reachable PostgreSQL database
 alembic upgrade head
 uvicorn app.main:app --reload
 ```
 
-## Running the tests
+### Front end
 
 ```bash
-pytest
+cd frontend
+npm install
+npm run dev                       # demo mode, unless VITE_API_URL is set
 ```
 
-The tests use a local SQLite database (`test.db`) and do not need PostgreSQL.
+Set `VITE_API_URL=http://localhost:8000` in `frontend/.env` to use the real API. The backend's CORS settings currently allow `http://localhost:3000`, so match the front end's port to that or update the setting.
+
+## API reference
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/auth/register` | Create an account |
+| `POST` | `/auth/login` | Sign in and receive tokens |
+| `GET` | `/auth/me` | The current user |
+| `GET` | `/notes` | List notes, with `search`, `skip` and `limit` |
+| `POST` | `/notes` | Create a note |
+| `GET` | `/notes/{id}` | Read a note |
+| `PUT` | `/notes/{id}` | Update a note |
+| `DELETE` | `/notes/{id}` | Delete a note |
+| `POST` | `/upload` | Upload a file (requires sign-in) |
+| `GET` | `/health` | Health check |
+
+Interactive documentation is generated by FastAPI at `/docs`.
 
 ## Configuration
 
-| Variable | Purpose |
-|---|---|
-| `DATABASE_URL` | SQLAlchemy database URL |
-| `SECRET_KEY` | Signs JWT access tokens. Required, and must be kept secret |
-| `ALGORITHM` | JWT signing algorithm (default `HS256`) |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | Access token lifetime (default `30`) |
-| `REFRESH_TOKEN_EXPIRE_DAYS` | Refresh token lifetime |
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `DATABASE_URL` | Yes | none | SQLAlchemy database URL |
+| `SECRET_KEY` | Yes | none | Signs access tokens. Use a long random value. |
+| `ALGORITHM` | No | `HS256` | JWT signing algorithm |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | No | `30` | Access token lifetime |
+| `REFRESH_TOKEN_EXPIRE_DAYS` | No | `7` | Refresh token lifetime |
 
-## Project layout
+## Testing
 
-```
-app/
-  main.py          application setup and routers
-  routers/         auth, notes and upload endpoints
-  services/        business logic
-  models/ schemas/ database models and request/response schemas
-  security.py      password hashing and JWT helpers
-alembic/           database migrations
-tests/             API tests
+```bash
+pytest                            # backend API tests
+cd frontend && npm test           # front end unit tests
 ```
 
-## Known limitations
+The backend tests use a local SQLite database, so they don't need PostgreSQL.
 
-- The upload endpoint does not yet require authentication, and files are served publicly from `/uploads`.
-- There is no web frontend yet; the API is the current interface.
+## Project structure
+
+```text
+noteflow/
+├── app/
+│   ├── main.py            # application setup, routers and static files
+│   ├── routers/           # auth, notes and upload endpoints
+│   ├── services/          # business logic
+│   ├── models/            # database models
+│   ├── schemas/           # request and response schemas
+│   └── security.py        # password hashing and JWT helpers
+├── alembic/               # database migrations
+├── frontend/
+│   └── src/
+│       ├── components/    # sign-in, notes list and editor
+│       └── lib/           # API clients, demo store, validation and theme
+├── tests/
+├── docker-compose.yml     # PostgreSQL 17 and the API
+└── Dockerfile
+```
+
+## Limitations
+
+- **The upload endpoint is authenticated, but uploaded files are publicly accessible** at `/uploads` by URL. Don't store sensitive files there until access control is added.
+- **Demo mode is not secure storage.** It keeps data in the browser, so it isn't suitable for anything sensitive.
+- **Refresh tokens are not yet used by the front end.** It signs the user out when an access token expires.
+- The front end has not been tested against a live backend end to end.

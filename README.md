@@ -2,6 +2,8 @@
 
 **A notes application with a FastAPI backend, a React front end and per-user privacy built in.**
 
+[Demo in your browser](https://mohie-aldin-sinan.github.io/NoteFlow/) · runs entirely in the browser, no backend or account needed
+
 NoteFlow lets people write, search and organise private notes. The backend is a REST API with JWT authentication, refresh tokens, PostgreSQL storage and migrations. The front end is a React and TypeScript app with an editorial design, light and dark themes, and a demo mode that runs entirely in the browser.
 
 ---
